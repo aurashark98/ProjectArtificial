@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deteksi Emosi - Browser Based (TensorFlow.js)</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .loading { text-align: center; padding: 20px; font-size: 16px; color: #666; }
+        .model-status { background: #e3f2fd; padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .model-status.loaded { background: #e8f5e9; color: #2e7d32; }
+        .model-status.error { background: #ffebee; color: #c62828; }
+        canvas { max-width: 100%; display: block; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <div class="logo-section">
+                    <i class="fas fa-smile"></i>
+                    <h1>Deteksi Emosi</h1>
+                </div>
+                <p class="subtitle">SMK Telkom Sidoarjo - Browser-Based Real-time (TensorFlow.js)</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-wrapper">
+                <!-- Model Loading Status -->
+                <div class="model-status" id="modelStatus">
+                    <i class="fas fa-spinner fa-spin"></i> Memuat model AI...
+                </div>
+
+                <!-- Video Section -->
+                <section class="video-section">
+                    <div class="camera-container">
+                        <video id="videoElement" autoplay playsinline muted></video>
+                        <canvas id="canvasOverlay"></canvas>
+                        <div class="camera-overlay">
+                            <div class="corner corner-tl"></div>
+                            <div class="corner corner-tr"></div>
+                            <div class="corner corner-bl"></div>
+                            <div class="corner corner-br"></div>
+                        </div>
+                    </div>
+                    <div class="camera-controls">
+                        <button id="startBtn" class="btn btn-primary" disabled>
+                            <i class="fas fa-video"></i> Mulai Deteksi
+                        </button>
+                        <button id="stopBtn" class="btn btn-danger" style="display: none;">
+                            <i class="fas fa-stop-circle"></i> Hentikan
+                        </button>
+                        <button id="cameraToggle" class="btn btn-secondary" disabled>
+                            <i class="fas fa-sync"></i> Ganti Kamera
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Results Section -->
+                <section class="results-section">
+                    <div class="results-container">
+                        <h2>Hasil Deteksi</h2>
+                        
+                        <!-- Statistics -->
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-label">Wajah Terdeteksi</div>
+                                <div class="stat-value" id="facesCount">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Emosi Dominan</div>
+                                <div class="stat-value" id="dominantEmotion">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Tingkat Kepercayaan</div>
+                                <div class="stat-value" id="confidence">0%</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Status</div>
+                                <div class="stat-value status" id="statusBadge">
+                                    <span class="status-dot"></span>
+                                    Siap
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Emotion Bars -->
+                        <div class="emotion-bars" id="emotionBars"></div>
+
+                        <!-- Detection Log -->
+                        <div class="detection-log">
+                            <h3>Log Deteksi</h3>
+                            <div id="detectionLog" class="log-content"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Info Section -->
+            <section class="info-section">
+                <div class="info-card">
+                    <h3><i class="fas fa-lightbulb"></i> Cara Penggunaan</h3>
+                    <ol>
+                        <li>Tunggu sampai model AI dimuat (ditampilkan di atas)</li>
+                        <li>Klik tombol "Mulai Deteksi" untuk mengaktifkan kamera</li>
+                        <li>Arahkan wajah ke kamera</li>
+                        <li>Sistem akan secara otomatis mendeteksi emosi Anda</li>
+                        <li>Hasil deteksi akan ditampilkan secara real-time</li>
+                    </ol>
+                </div>
+
+                <div class="info-card">
+                    <h3><i class="fas fa-info-circle"></i> Emosi yang Dapat Dideteksi</h3>
+                    <div class="emotion-list">
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😊</span>
+                            <span class="emotion-name">Senang (Happy)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😢</span>
+                            <span class="emotion-name">Sedih (Sad)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😠</span>
+                            <span class="emotion-name">Marah (Angry)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😲</span>
+                            <span class="emotion-name">Terkejut (Surprise)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😨</span>
+                            <span class="emotion-name">Takut (Fear)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">🤢</span>
+                            <span class="emotion-name">Jijik (Disgust)</span>
+                        </div>
+                        <div class="emotion-item">
+                            <span class="emotion-emoji">😐</span>
+                            <span class="emotion-name">Netral (Neutral)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-card">
+                    <h3><i class="fas fa-cog"></i> Teknologi</h3>
+                    <p>Mode ini menggunakan <strong>TensorFlow.js dengan face-api.js</strong> untuk deteksi wajah dan emosi secara <strong>langsung di browser Anda</strong>.</p>
+                    <p><small>✅ Semua pemrosesan terjadi secara lokal - tidak ada data yang dikirim ke server</small></p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2024 SMK Telkom Sidoarjo - Sistem Deteksi Emosi Real-time</p>
+            <p>Browser-Based Detection (TensorFlow.js + face-api.js)</p>
+        </footer>
+    </div>
+
+    <!-- TensorFlow.js & face-api.js -->
+    <script async src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow.js/4.11.0/tf.min.js"></script>
+    <script async src="https://cdnjs.cloudflare.com/ajax/libs/face-api.js/0.22.2/face-api.min.js"></script>
+
+    <script>
+        const VIDEO_WIDTH = 640;
+        const VIDEO_HEIGHT = 480;
+        
+        let video, canvas, ctx;
+        let isRunning = false;
+        let modelsLoaded = false;
+        let detectionCount = 0;
+
+        // Emotion emoji mapping
+        const EMOTION_EMOJIS = {
+            'angry': '😠',
+            'disgusted': '🤢',
+            'fearful': '😨',
+            'happy': '😊',
+            'neutral': '😐',
+            'sad': '😢',
+            'surprised': '😲'
+        };
+
+        // Emotion colors
+        const EMOTION_COLORS = {
+            'angry': '#FF0000',
+            'disgusted': '#008000',
+            'fearful': '#800080',
+            'happy': '#FFFF00',
+            'neutral': '#808080',
+            'sad': '#0000FF',
+            'surprised': '#FFA500'
+        };
+
+        async function loadModels() {
+            try {
+                addToLog('⏳ Memulai memuat model AI...');
+                
+                const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
+                
+                addToLog('📦 Loading faceRecognitionNet...');
+                await faceapi.nets.faceRecognitionNet.load(MODEL_URL);
+                
+                addToLog('📦 Loading faceLandmark68Net...');
+                await faceapi.nets.faceLandmark68Net.load(MODEL_URL);
+                
+                addToLog('📦 Loading faceExpressionNet...');
+                await faceapi.nets.faceExpressionNet.load(MODEL_URL);
+                
+                addToLog('📦 Loading ageGenderNet...');
+                await faceapi.nets.ageGenderNet.load(MODEL_URL);
+                
+                modelsLoaded = true;
+                addToLog('✅ Semua model berhasil dimuat!');
+                updateModelStatus(true);
+                
+                // Test detection
+                await testFaceDetection();
+            } catch (error) {
+                console.error('Error loading models:', error);
+                addToLog('❌ Error: ' + error.message);
+                updateModelStatus(false, error.message);
+            }
+        }
+
+        async function testFaceDetection() {
+            try {
+                addToLog('🧪 Testing face detection API...');
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 100;
+                canvas.height = 100;
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, 100, 100);
+                
+                const result = await faceapi.detectSingleFace(canvas).withFaceExpressions();
+                addToLog('✅ API test passed');
+            } catch (e) {
+                addToLog('⚠️ API test warning: ' + e.message);
+            }
+        }
+
+        function updateModelStatus(loaded, error = null) {
+            const status = document.getElementById('modelStatus');
+            if (loaded) {
+                status.innerHTML = '<span style="color: #2e7d32;"><i class="fas fa-check-circle"></i> Model AI dimuat dengan sukses! Kamera siap digunakan.</span>';
+                status.className = 'model-status loaded';
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('cameraToggle').disabled = false;
+            } else {
+                status.innerHTML = `<span style="color: #c62828;"><i class="fas fa-exclamation-circle"></i> Error: ${error || 'Model gagal dimuat'}</span>`;
+                status.className = 'model-status error';
+            }
+        }
+
+        async function startCamera() {
+            try {
+                addToLog('📹 Membuka akses kamera...');
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: VIDEO_WIDTH },
+                        height: { ideal: VIDEO_HEIGHT },
+                        facingMode: 'user'
+                    },
+                    audio: false
+                });
+                
+                video.srcObject = stream;
+                
+                // Wait for video to load
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        resolve();
+                    };
+                });
+                
+                addToLog('✅ Kamera aktif! Mulai deteksi wajah...');
+                isRunning = true;
+                document.getElementById('startBtn').style.display = 'none';
+                document.getElementById('stopBtn').style.display = 'inline-block';
+                detectEmotions();
+            } catch (error) {
+                addToLog('❌ Gagal akses kamera: ' + error.message);
+                alert('Gagal mengakses kamera:\n' + error.message + '\n\nPastikan Anda memberikan izin akses kamera kepada browser.');
+            }
+        }
+
+        function stopCamera() {
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            isRunning = false;
+            document.getElementById('startBtn').style.display = 'inline-block';
+            document.getElementById('stopBtn').style.display = 'none';
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            addToLog('⏹️ Deteksi dihentikan');
+        }
+
+        async function detectEmotions() {
+            if (!isRunning || !modelsLoaded) return;
+
+            try {
+                const detections = await faceapi
+                    .detectAllFaces(video)
+                    .withFaceLandmarks()
+                    .withFaceExpressions();
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                detectionCount++;
+                
+                // Log every 30 frames
+                if (detectionCount % 30 === 0) {
+                    addToLog(`🔍 Frame: ${detectionCount}, Wajah terdeteksi: ${detections.length}`);
+                }
+
+                if (detections.length > 0) {
+                    updateResults(detections);
+                    drawDetections(detections);
+                } else {
+                    if (detectionCount % 60 === 0) {
+                        addToLog('⚠️ Tidak ada wajah terdeteksi. Posisikan wajah lebih dekat ke kamera.');
+                    }
+                    clearResults();
+                }
+            } catch (error) {
+                console.error('Detection error:', error);
+                if (detectionCount % 30 === 0) {
+                    addToLog('❌ Detection error: ' + error.message);
+                }
+            }
+
+            requestAnimationFrame(detectEmotions);
+        }
+
+        function drawDetections(detections) {
+            detections.forEach(detection => {
+                const { x, y, width, height } = detection.detection.box;
+                const expressions = detection.expressions;
+
+                // Find dominant emotion
+                const dominantEmotion = Object.entries(expressions).reduce((a, b) =>
+                    b[1] > a[1] ? b : a
+                )[0];
+
+                const color = EMOTION_COLORS[dominantEmotion] || '#FFFFFF';
+
+                // Draw rectangle
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x, y, width, height);
+
+                // Draw emotion label
+                const emoji = EMOTION_EMOJIS[dominantEmotion] || '😐';
+                const confidence = (expressions[dominantEmotion] * 100).toFixed(1);
+
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y - 35, width, 35);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'left';
+                ctx.fillText(`${emoji} ${dominantEmotion} (${confidence}%)`, x + 5, y - 15);
+                
+                // Draw confidence bar
+                ctx.strokeStyle = '#CCCCCC';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x, y + height + 5, width, 15);
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y + height + 5, width * (confidence / 100), 15);
+            });
+        }
+
+        function updateResults(detections) {
+            const facesCount = detections.length;
+            document.getElementById('facesCount').textContent = facesCount;
+
+            if (facesCount > 0) {
+                const firstFace = detections[0];
+                const expressions = firstFace.expressions;
+
+                // Find dominant emotion
+                const dominantEmotion = Object.entries(expressions).reduce((a, b) =>
+                    b[1] > a[1] ? b : a
+                );
+
+                const emotionName = dominantEmotion[0];
+                const confidence = (dominantEmotion[1] * 100).toFixed(1);
+
+                document.getElementById('dominantEmotion').textContent = emotionName.toUpperCase();
+                document.getElementById('confidence').textContent = confidence + '%';
+
+                // Update emotion bars
+                updateEmotionBars(expressions);
+
+                // Update log (less frequent)
+                if (detectionCount % 60 === 0) {
+                    addToLog(`${EMOTION_EMOJIS[emotionName]} ${emotionName} (${confidence}%)`);
+                }
+
+                // Update status
+                document.getElementById('statusBadge').style.color = EMOTION_COLORS[emotionName];
+            }
+        }
+
+        function clearResults() {
+            document.getElementById('facesCount').textContent = '0';
+            document.getElementById('dominantEmotion').textContent = '-';
+            document.getElementById('confidence').textContent = '0%';
+            document.getElementById('emotionBars').innerHTML = '';
+            document.getElementById('statusBadge').style.color = '#666';
+        }
+
+        function updateEmotionBars(expressions) {
+            const bars = document.getElementById('emotionBars');
+            bars.innerHTML = '';
+
+            const sorted = Object.entries(expressions)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 7);
+
+            sorted.forEach(([emotion, confidence]) => {
+                const percentage = (confidence * 100).toFixed(1);
+                const bar = document.createElement('div');
+                bar.style.marginBottom = '10px';
+                bar.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                        <span>${EMOTION_EMOJIS[emotion]} ${emotion}</span>
+                        <span>${percentage}%</span>
+                    </div>
+                    <div style="background: #e0e0e0; border-radius: 5px; overflow: hidden;">
+                        <div style="background: ${EMOTION_COLORS[emotion]}; width: ${percentage}%; height: 8px;"></div>
+                    </div>
+                `;
+                bars.appendChild(bar);
+            });
+        }
+
+        let logCount = 0;
+        function addToLog(message) {
+            const log = document.getElementById('detectionLog');
+            if (logCount > 30) {
+                log.innerHTML = '';
+                logCount = 0;
+            }
+            const time = new Date().toLocaleTimeString('id-ID');
+            const entry = document.createElement('div');
+            entry.style.padding = '8px';
+            entry.style.borderBottom = '1px solid #ddd';
+            entry.style.fontFamily = 'monospace';
+            entry.style.fontSize = '12px';
+            entry.textContent = `[${time}] ${message}`;
+            log.insertBefore(entry, log.firstChild);
+            logCount++;
+            console.log(message);
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            video = document.getElementById('videoElement');
+            canvas = document.getElementById('canvasOverlay');
+            ctx = canvas.getContext('2d');
+
+            // Set canvas size
+            canvas.width = VIDEO_WIDTH;
+            canvas.height = VIDEO_HEIGHT;
+
+            addToLog('🚀 Aplikasi dimulai');
+            addToLog('🌐 Browser: ' + navigator.userAgent.split(' ').pop());
+
+            // Buttons
+            document.getElementById('startBtn').addEventListener('click', startCamera);
+            document.getElementById('stopBtn').addEventListener('click', stopCamera);
+
+            // Check browser support
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                addToLog('❌ Browser tidak mendukung akses kamera');
+                alert('Browser Anda tidak mendukung akses kamera. Gunakan Chrome, Firefox, atau Safari terbaru.');
+                return;
+            }
+
+            addToLog('✅ Browser mendukung akses kamera');
+
+            // Load models
+            await loadModels();
+        });
+    </script>
+</body>
+</html>

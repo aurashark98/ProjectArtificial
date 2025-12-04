@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deteksi Emosi - SMK Telkom Sidoarjo | DTP AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .smk-header { 
+            background: linear-gradient(135deg, #003366 0%, #004d99 100%);
+            color: white;
+            padding: 20px 0;
+            border-bottom: 4px solid #FF6600;
+        }
+        .smk-header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .smk-logo-section {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .smk-logo-box {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+        }
+        .logo-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .logo-svg {
+            width: 70px;
+            height: 70px;
+        }
+        .smk-branding {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .smk-branding h1 {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin: 0;
+        }
+        .smk-branding p {
+            font-size: 0.95rem;
+            margin: 0;
+            opacity: 0.95;
+        }
+        .dtp-badge {
+            background: #FF6600;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(255, 102, 0, 0.3);
+        }
+        .info-banner { background: #e3f2fd; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 4px solid #003366; }
+        .face-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 15px 0; }
+        .face-card { background: #f5f5f5; padding: 10px; border-radius: 5px; border: 2px solid #ddd; text-align: center; }
+        .face-card.detected { border-color: #FF6600; background: #fff5f0; }
+        .emotion-label { font-size: 24px; margin: 10px 0; }
+        .emotion-name { font-weight: bold; color: #003366; }
+        .confidence-text { font-size: 12px; color: #666; }
+        canvas { max-width: 100%; border: 3px solid #003366; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation bar -->
+    <!-- Top bar & nav kept by layout CSS (consistent with detector page) -->
+    <div class="top-bar"><div class="inner"><div>☎️ (+62) 31-99711858</div><div>✉️ informasi@smktelkom-sda.sch.id</div></div></div>
+    <div class="nav-bar"><div class="nav-inner"><div class="nav-left"><div class="nav-logo"><img src="{{ url_for('static', filename='smktelkom.png') }}" alt="SMK Telkom Logo" onerror="this.style.display='none'"><div><div class="nav-title">SMK Telkom Sidoarjo</div><div style="font-size:0.85rem;color:var(--text-secondary);">Pendidikan & Teknologi</div></div></div></div><div class="nav-links"><a href="/">Beranda</a><a href="/ml5-detect">Deteksi Kamera</a></div><div class="nav-cta"><button class="btn btn-primary">Ai Spesialis</button></div></div></div>
+
+            <div class="nav-cta">
+                <button class="btn btn-primary">Unduh Data</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Hero -->
+        <section class="hero">
+            <div class="hero-left">
+                <h2>Selamat Datang di SMK Telkom Sidoarjo</h2>
+                <p>Deteksi emosi real-time untuk pembelajaran dan riset oleh tim DTP AI.</p>
+                <div class="hero-actions">
+                    <button class="btn btn-primary" id="startBtnHero">Mulai Deteksi</button>
+                    <button class="btn btn-secondary" id="learnMore">Tentang Project</button>
+                </div>
+            </div>
+            <div class="hero-right">
+                <!-- optional hero image can go here; replace with school photo at `frontend/static/hero.jpg` -->
+
+            </div>
+        </section>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-wrapper">
+                <!-- Status Info -->
+                <div class="info-banner">
+                    <div style="font-size: 16px; font-weight: bold; margin-bottom: 8px;">
+                        <span id="statusIcon">⏳</span> <span id="statusText">Siap memulai...</span>
+                    </div>
+                    <p style="margin: 0; font-size: 14px;">Fitur baru: Mendeteksi <strong>lebih dari satu wajah sekaligus</strong> dan mengidentifikasi emosi setiap orang!</p>
+                </div>
+
+                <!-- Video Section -->
+                <section class="video-section">
+                    <div class="camera-container">
+                        <video id="videoElement" width="640" height="480" style="border: 2px solid #333; border-radius: 5px; background: #000;"></video>
+                        <canvas id="canvasOverlay" width="640" height="480" style="position: absolute; top: 0; left: 0; cursor: crosshair;"></canvas>
+                    </div>
+                    <div class="camera-controls">
+                        <button id="startBtn" class="btn btn-primary">
+                            <i class="fas fa-video"></i> Mulai Deteksi
+                        </button>
+                        <button id="stopBtn" class="btn btn-danger" style="display: none;">
+                            <i class="fas fa-stop-circle"></i> Hentikan
+                        </button>
+                        <button id="mirrorToggle" class="btn-toggle active" title="Toggle mirror">🔁 Mirror: On</button>
+                    </div>
+                </section>
+
+                <!-- Results Section -->
+                <section class="results-section">
+                    <div class="results-container">
+                        <h2>📊 Hasil Deteksi</h2>
+                        
+                        <!-- Total faces counter -->
+                        <div style="text-align: center; margin: 20px 0;">
+                            <div style="font-size: 14px; color: #666;">Total Wajah Terdeteksi</div>
+                            <div style="font-size: 48px; font-weight: bold; color: #2196F3;" id="totalFaces">0</div>
+                        </div>
+
+                        <!-- Individual face cards -->
+                        <div class="face-grid" id="faceCards"></div>
+
+                        <!-- Detection Log -->
+                        <div class="detection-log" style="margin-top: 20px;">
+                            <h3>📋 Log Deteksi</h3>
+                            <div id="detectionLog" class="log-content" style="max-height: 250px; overflow-y: auto; background: #f9f9f9; padding: 10px; border-radius: 5px;"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Info Section -->
+            <section class="info-section">
+                <div class="info-card">
+                    <h3><i class="fas fa-lightbulb"></i> Cara Penggunaan</h3>
+                    <ol>
+                        <li>Klik tombol "Mulai Deteksi"</li>
+                        <li>Berikan izin akses kamera</li>
+                        <li>Berdiri di depan kamera (bisa 2 orang atau lebih!)</li>
+                        <li>Sistem akan otomatis deteksi semua wajah dan emosi</li>
+                        <li>Coba rubah ekspresi wajah untuk lihat perubahan emosi</li>
+                    </ol>
+                </div>
+
+                <div class="info-card">
+                    <h3><i class="fas fa-smile"></i> Emosi yang Terdeteksi</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left;">
+                        <div>😊 Happy (Senang)</div>
+                        <div>😢 Sad (Sedih)</div>
+                        <div>😠 Angry (Marah)</div>
+                        <div>😲 Surprised (Terkejut)</div>
+                        <div>😨 Fearful (Takut)</div>
+                        <div>🤢 Disgusted (Jijik)</div>
+                        <div>😐 Neutral (Netral)</div>
+                    </div>
+                </div>
+
+                <div class="info-card">
+                    <h3><i class="fas fa-cog"></i> Teknologi</h3>
+                    <p>Menggunakan <strong>Face-API.js</strong> untuk deteksi wajah multi-face berkualitas tinggi dan analisis emosi real-time.</p>
+                    <p><small>✅ Semua pemrosesan lokal di browser - aman & cepat</small></p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div style="border-top: 3px solid #FF6600; padding-top: 20px;">
+                <p style="font-weight: bold; color: #003366;">© 2024 SMK Telkom Sidoarjo</p>
+                <p style="color: #666; margin: 5px 0;">Sistem Deteksi Emosi Real-time dengan AI</p>
+                <p style="color: #FF6600; font-weight: bold; margin-top: 10px;">
+                    <i class="fas fa-robot"></i> Project by DTP AI Team
+                </p>
+                <p style="font-size: 0.85rem; color: #999; margin-top: 5px;">
+                    Multi-Face Detection with Emotion Analysis (Face-API.js)
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Face-api.js for multi-face detection with expressions -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+    <script>
+        let video, canvas, ctx;
+        let isRunning = false;
+        let frameCount = 0;
+        let detectedFaces = [];
+        let modelsLoaded = false;
+        let isMirrored = true; // default selfie/mirror view
+
+        // Emotion emojis
+        const EMOTION_EMOJIS = {
+            'angry': '😠',
+            'disgusted': '🤢',
+            'fearful': '😨',
+            'happy': '😊',
+            'neutral': '😐',
+            'sad': '😢',
+            'surprised': '😲'
+        };
+
+        // Emotion colors
+        const EMOTION_COLORS = {
+            'angry': '#FF0000',
+            'disgusted': '#008000',
+            'fearful': '#800080',
+            'happy': '#FFFF00',
+            'neutral': '#808080',
+            'sad': '#0000FF',
+            'surprised': '#FFA500'
+        };
+
+        function updateStatus(icon, text) {
+            document.getElementById('statusIcon').textContent = icon;
+            document.getElementById('statusText').textContent = text;
+            console.log(`${icon} ${text}`);
+        }
+
+        async function initializeDetector() {
+            try {
+                updateStatus('⏳', 'Memuat model AI...');
+                addLog('⏳ Memuat model deteksi wajah...');
+
+                // Load face-api models from CDN
+                const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+                ]);
+
+                modelsLoaded = true;
+                updateStatus('✅', 'Model AI siap - Klik "Mulai Deteksi"');
+                addLog('✅ Model AI berhasil dimuat');
+                document.getElementById('startBtn').disabled = false;
+            } catch (error) {
+                updateStatus('❌', 'Error: ' + error.message);
+                addLog('❌ ' + error.message);
+                console.error('Initialization error:', error);
+            }
+        }
+
+        async function startCamera() {
+            try {
+                updateStatus('📹', 'Membuka kamera...');
+                addLog('📹 Membuka akses kamera...');
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    },
+                    audio: false
+                });
+
+                video.srcObject = stream;
+
+                video.onloadedmetadata = () => {
+                    video.play();
+                    isRunning = true;
+                    updateStatus('✅', 'Kamera aktif - Mendeteksi wajah...');
+                    addLog('✅ Kamera berhasil diaktifkan');
+                    detectAllFaces();
+                };
+
+                document.getElementById('startBtn').style.display = 'none';
+                document.getElementById('stopBtn').style.display = 'inline-block';
+
+            } catch (error) {
+                updateStatus('❌', 'Error: ' + error.message);
+                addLog('❌ ' + error.message);
+                alert('Gagal mengakses kamera:\n' + error.message);
+            }
+        }
+
+        function stopCamera() {
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            isRunning = false;
+            document.getElementById('startBtn').style.display = 'inline-block';
+            document.getElementById('stopBtn').style.display = 'none';
+            updateStatus('⏹️', 'Deteksi dihentikan');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            document.getElementById('faceCards').innerHTML = '';
+            document.getElementById('totalFaces').textContent = '0';
+        }
+
+        async function detectAllFaces() {
+            if (!isRunning || !modelsLoaded) return;
+
+            frameCount++;
+
+            try {
+                // Detect ALL faces with expressions using face-api
+                const detections = await faceapi
+                    .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions())
+                    .withFaceLandmarks()
+                    .withFaceExpressions();
+
+                // Draw canvas with detections
+                // clear only — do not draw the video into the canvas so we can mirror the video element via CSS
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                if (detections && detections.length > 0) {
+                    detectedFaces = detections;
+                    updateFaceCards(detections);
+                    drawFaces(detections);
+
+                    // Log periodically
+                    if (frameCount % 30 === 0) {
+                        addLog(`✅ ${detections.length} wajah terdeteksi`);
+                    }
+
+                    updateStatus('✅', `${detections.length} wajah terdeteksi!`);
+                } else {
+                    document.getElementById('totalFaces').textContent = '0';
+                    document.getElementById('faceCards').innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">⏳ Cari wajah...</p>';
+                    if (frameCount % 60 === 0) {
+                        addLog('⏳ Mencari wajah...');
+                    }
+                }
+            } catch (error) {
+                console.error('Detection error:', error);
+                if (frameCount % 60 === 0) {
+                    addLog('⚠️ ' + error.message);
+                }
+            }
+
+            requestAnimationFrame(detectAllFaces);
+        }
+
+        function updateFaceCards(detections) {
+            const cardsContainer = document.getElementById('faceCards');
+            document.getElementById('totalFaces').textContent = detections.length;
+            cardsContainer.innerHTML = '';
+
+            detections.forEach((detection, index) => {
+                const expressions = detection.expressions || {};
+                
+                // Find the emotion with highest score
+                const dominantEmotion = Object.entries(expressions).reduce((a, b) =>
+                    b[1] > a[1] ? b : a, ['neutral', 0]
+                );
+
+                const emotionName = dominantEmotion[0];
+                const confidence = (dominantEmotion[1] * 100).toFixed(1);
+                const emoji = EMOTION_EMOJIS[emotionName] || '😐';
+
+                const card = document.createElement('div');
+                card.className = 'face-card detected';
+                card.style.borderColor = EMOTION_COLORS[emotionName] || '#ddd';
+                card.innerHTML = `
+                    <div style="font-size: 12px; color: #666;">Wajah #${index + 1}</div>
+                    <div class="emotion-label">${emoji}</div>
+                    <div class="emotion-name">${emotionName}</div>
+                    <div class="confidence-text">${confidence}%</div>
+                `;
+                cardsContainer.appendChild(card);
+            });
+        }
+
+        function drawFaces(detections) {
+            detections.forEach((detection, index) => {
+                const box = detection.detection.box;
+                // if preview is mirrored, flip the x coordinate for drawing so boxes align with mirrored video
+                const x = isMirrored ? (canvas.width - box.x - box.width) : box.x;
+                const y = box.y;
+                const width = box.width;
+                const height = box.height;
+
+                const expressions = detection.expressions || {};
+                const dominantEmotion = Object.entries(expressions).reduce((a, b) =>
+                    b[1] > a[1] ? b : a, ['neutral', 0]
+                );
+
+                const emotionName = dominantEmotion[0];
+                const confidence = (dominantEmotion[1] * 100).toFixed(1);
+                const emoji = EMOTION_EMOJIS[emotionName] || '😐';
+                const color = EMOTION_COLORS[emotionName] || '#FFFFFF';
+
+                // Draw rectangle
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x, y, width, height);
+
+                // Draw label background
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y - 40, width, 40);
+
+                // Draw label text
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'left';
+                ctx.fillText(`${emoji} Orang #${index + 1}`, x + 5, y - 20);
+                ctx.font = '12px Arial';
+                ctx.fillText(`${emotionName} (${confidence}%)`, x + 5, y - 5);
+            });
+        }
+
+        function addLog(message) {
+            const log = document.getElementById('detectionLog');
+            const time = new Date().toLocaleTimeString('id-ID');
+            const entry = document.createElement('div');
+            entry.style.padding = '5px 10px';
+            entry.style.borderBottom = '1px solid #ddd';
+            entry.style.fontFamily = 'monospace';
+            entry.style.fontSize = '12px';
+            entry.textContent = `[${time}] ${message}`;
+            log.insertBefore(entry, log.firstChild);
+
+            // Keep only last 30 entries
+            while (log.children.length > 30) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            video = document.getElementById('videoElement');
+            canvas = document.getElementById('canvasOverlay');
+            ctx = canvas.getContext('2d');
+
+            console.log('🎬 Aplikasi dimulai');
+
+            // Check browser support
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                updateStatus('❌', 'Browser tidak mendukung kamera');
+                alert('Browser Anda tidak mendukung akses kamera.');
+                return;
+            }
+
+            addLog('✅ Browser kompatibel');
+            updateStatus('⏳', 'Memuat model AI...');
+
+            // Setup buttons
+            const startBtnMain = document.getElementById('startBtn');
+            const startBtnHero = document.getElementById('startBtnHero');
+            const learnMoreBtn = document.getElementById('learnMore');
+
+            if (startBtnMain) {
+                startBtnMain.addEventListener('click', startCamera);
+                startBtnMain.disabled = true;
+            }
+            if (document.getElementById('stopBtn')) document.getElementById('stopBtn').addEventListener('click', stopCamera);
+
+            // Hero button should trigger the main start button
+            if (startBtnHero && startBtnMain) {
+                startBtnHero.addEventListener('click', () => startBtnMain.click());
+            }
+            if (learnMoreBtn) {
+                learnMoreBtn.addEventListener('click', () => {
+                    const info = document.querySelector('.info-section');
+                    if (info) info.scrollIntoView({ behavior: 'smooth' });
+                });
+            }
+
+            // Mirror toggle
+            const mirrorToggle = document.getElementById('mirrorToggle');
+            if (mirrorToggle) {
+                // apply initial mirror state
+                if (isMirrored) video.classList.add('video-mirrored');
+
+                mirrorToggle.addEventListener('click', () => {
+                    isMirrored = !isMirrored;
+                    if (isMirrored) {
+                        video.classList.add('video-mirrored');
+                        mirrorToggle.classList.add('active');
+                        mirrorToggle.textContent = '🔁 Mirror: On';
+                    } else {
+                        video.classList.remove('video-mirrored');
+                        mirrorToggle.classList.remove('active');
+                        mirrorToggle.textContent = '🔁 Mirror: Off';
+                    }
+                });
+            }
+
+            // Initialize detector
+            await initializeDetector();
+        });
+    </script>
+</body>
+</html>

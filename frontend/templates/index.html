@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beranda - SMK Telkom Sidoarjo | DTP AI</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        .home-hero { padding: 28px 0; }
+
+        /* ============================
+           FIX ALIGNMENT SPESIALIST
+        ============================ */
+        .info-section {
+            width: 100%;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 40px;
+        }
+
+        .info-section h3 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 25px;
+        }
+
+        .specialist-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px;
+            max-width: 900px;
+            margin: 0 auto; /* PAKSA KE TENGAH */
+            width: 100%;
+        }
+
+        .specialist-card {
+            background: white;
+            border-radius: 10px;
+            padding: 18px;
+            box-shadow: var(--shadow-sm);
+            text-align: left;
+        }
+
+        .logo-upload {
+            background: #fff7f7;
+            border: 1px dashed var(--border-color);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top bar -->
+    <div class="top-bar">
+        <div class="inner">
+            <div>☎️ (+62) 31-99711858</div>
+            <div>✉️ informasi@smktelkom-sda.sch.id</div>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <div class="nav-bar">
+        <div class="nav-inner">
+            <div class="nav-left">
+                <div class="nav-logo">
+                    <img src="{{ url_for('static', filename='smktelkom.png') }}" alt="SMK Telkom Logo" onerror="this.style.display='none'">
+                    <div>
+                        <div class="nav-title">SMK Telkom Sidoarjo</div>
+                        <div style="font-size:0.85rem;color:var(--text-secondary);">Pendidikan & Teknologi</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nav-links">
+                <a href="/">Beranda</a>
+                <a href="/ml5-detect">Deteksi Kamera</a>
+            </div>
+
+            <div class="nav-cta">
+                <button class="btn btn-primary">AI Spesialis</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- HERO SECTION -->
+        <section class="hero home-hero">
+            <div class="hero-left">
+                <h2>DTP AI — Digital Training Program</h2>
+                <p>Program DTP AI berfokus pada pengembangan kemampuan kecerdasan buatan untuk aplikasi pendidikan dan industri. Kami mempersiapkan siswa menjadi AI Specialist yang kompeten dalam pemrosesan citra, pembelajaran mesin, dan penerapan real-time.</p>
+
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="/ml5-detect">Coba Deteksi Kamera</a>
+                    <a class="btn btn-secondary" href="https://new.smktelkom-sda.sch.id/">Smk Telkom Sidoarjo</a>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ============================
+             INFO SECTION (SUDAH CENTER)
+        ============================ -->
+        <section class="info-section">
+            <h3>AI Specialist — DTP AI</h3>
+
+            <div class="specialist-grid">
+
+                <div class="specialist-card">
+                    <h4>Computer Vision</h4>
+                    <p>Pengenalan pengolahan citra, deteksi objek, segmentasi, dan pengenalan wajah.</p>
+                </div>
+
+                <div class="specialist-card">
+                    <h4>Machine Learning & Deep Learning</h4>
+                    <p>Model supervised, unsupervised, dan framework populer (TensorFlow, PyTorch).</p>
+                </div>
+
+                <div class="specialist-card">
+                    <h4>Edge & Real-time AI</h4>
+                    <p>Pemrosesan langsung di browser (TensorFlow.js, Face-API) dan perangkat edge.</p>
+                </div>
+
+                <div class="specialist-card">
+                    <h4>Deployment & Ethics</h4>
+                    <p>Deployment aplikasi, privasi data, dan etika AI dalam pendidikan.</p>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer class="footer" style="margin-top: 40px;">
+            <p>&copy; 2024 SMK Telkom Sidoarjo — DTP AI</p>
+        </footer>
+
+    </div>
+
+    <!-- Script Upload Logo -->
+    <script>
+        document.getElementById('uploadLogoBtn')?.addEventListener('click', async () => {
+            const input = document.getElementById('logoInput');
+            const status = document.getElementById('uploadStatus');
+
+            if (!input || !input.files || input.files.length === 0) {
+                status.textContent = 'Pilih file terlebih dahulu.';
+                return;
+            }
+
+            const file = input.files[0];
+            const form = new FormData();
+            form.append('logo', file);
+
+            status.textContent = 'Mengunggah...';
+
+            try {
+                const res = await fetch('/upload-logo', { method: 'POST', body: form });
+                const data = await res.json();
+
+                if (data.success) {
+                    status.textContent = 'Berhasil mengunggah logo.';
+
+                    const imgs = document.querySelectorAll('img[alt="SMK Telkom Logo"]');
+                    imgs.forEach(img => {
+                        img.src = img.src.split('?')[0] + '?v=' + Date.now();
+                        img.style.display = 'inline-block';
+                    });
+                } else {
+                    status.textContent = 'Gagal: ' + (data.error || 'unknown');
+                }
+
+            } catch (err) {
+                status.textContent = 'Error: ' + err.message;
+            }
+        });
+    </script>
+
+</body>
+</html>
